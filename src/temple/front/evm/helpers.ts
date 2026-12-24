@@ -13,7 +13,7 @@ import { useEnabledEvmChains } from '../ready';
 export const validateEvmContractAddress = (value: string) => (isAddress(value) ? true : getMessage('invalidAddress'));
 
 const getEnsCapableChains = memoizee(() =>
-  getViemChainsList().filter(chain => chain.contracts && 'ensRegistry' in chain.contracts)
+  getViemChainsList().filter(chain => chain.contracts && 'ensUniversalResolver' in chain.contracts)
 );
 
 const getEnsCapableEnabledChainsReadOnlyEvms = memoizee(
@@ -30,7 +30,10 @@ export function useEvmAddressByDomainName(domainName: string) {
   return useTypedSWR(
     ['ens-address', domainName, ...enabledEvmChains.map(({ rpcBaseURL, chainId }) => `${chainId}_${rpcBaseURL}`)],
     async () => {
-      const ensCapableChainsReadOnlyEvms = getEnsCapableEnabledChainsReadOnlyEvms(enabledEvmChains);
+      // Clients of the chains with `ensTlds` give `null` for other names, which would hide the result from Mainnet
+      const ensCapableChainsReadOnlyEvms = getEnsCapableEnabledChainsReadOnlyEvms(enabledEvmChains).filter(
+        ({ chain }) => !chain.ensTlds || chain.ensTlds.some(tld => domainName.endsWith(tld))
+      );
       const results = await Promise.allSettled(
         ensCapableChainsReadOnlyEvms.map(evm => evm.getEnsAddress({ name: normalize(domainName) }))
       );
