@@ -30,17 +30,15 @@ export function useEvmAddressByDomainName(domainName: string) {
   return useTypedSWR(
     ['ens-address', domainName, ...enabledEvmChains.map(({ rpcBaseURL, chainId }) => `${chainId}_${rpcBaseURL}`)],
     async () => {
-      // Clients of the chains with `ensTlds` give `null` for other names, which would hide the result from Mainnet
-      const ensCapableChainsReadOnlyEvms = getEnsCapableEnabledChainsReadOnlyEvms(enabledEvmChains).filter(
-        ({ chain }) => !chain.ensTlds || chain.ensTlds.some(tld => domainName.endsWith(tld))
-      );
+      const ensCapableChainsReadOnlyEvms = getEnsCapableEnabledChainsReadOnlyEvms(enabledEvmChains);
       const results = await Promise.allSettled(
         ensCapableChainsReadOnlyEvms.map(evm => evm.getEnsAddress({ name: normalize(domainName) }))
       );
 
       return (
         results.find(
-          (result): result is PromiseFulfilledResult<GetEnsAddressReturnType | null> => result.status === 'fulfilled'
+          (result): result is PromiseFulfilledResult<GetEnsAddressReturnType | null> =>
+            result.status === 'fulfilled' && result.value !== null
         )?.value ?? null
       );
     },
